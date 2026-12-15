@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        The original app's behaviour is the reference for this port. Known gaps are listed in [docs/PARITY.md](https://github.com/baldarn/takes-app/blob/main/docs/PARITY.md); please look there and in the open issues first.
+        The original app's behaviour is the reference for this port. Known gaps are listed in [docs/PARITY.md](https://github.com/Rinascimento-Tech/takes-app/blob/main/docs/PARITY.md); please look there and in the open issues first.
   - type: textarea
     id: original
     attributes:
