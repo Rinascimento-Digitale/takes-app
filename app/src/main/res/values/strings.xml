@@ -1306,6 +1306,7 @@
     <string name="teleprompter_move_scene_up">Move scene up</string>
     <string name="teleprompter_move_scene_down">Move scene down</string>
     <string name="teleprompter_on_camera">On camera</string>
+    <string name="teleprompter_take">Take</string>
     <string name="teleprompter_script_placeholder">Write or paste your script…</string>
     <string name="teleprompter_appearance">Appearance</string>
     <string name="teleprompter_background">Background</string>

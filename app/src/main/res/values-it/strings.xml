@@ -1321,6 +1321,7 @@
     <string name="teleprompter_move_scene_up">Sposta la scena su</string>
     <string name="teleprompter_move_scene_down">Sposta la scena giù</string>
     <string name="teleprompter_on_camera">Sulla fotocamera</string>
+    <string name="teleprompter_take">Prova</string>
     <string name="teleprompter_script_placeholder">Scrivi o incolla il testo…</string>
     <string name="teleprompter_appearance">Aspetto</string>
     <string name="teleprompter_background">Sfondo</string>
