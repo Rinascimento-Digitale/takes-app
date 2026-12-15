@@ -14,7 +14,7 @@ YouRec name and icon are reserved by its author, so this port has its own.
 ## Install
 
 - [Google Play](https://play.google.com/store/apps/details?id=app.takes)
-- or the APK attached to each [GitHub release](https://github.com/baldarn/takes-app/releases).
+- or the APK attached to each [GitHub release](https://github.com/Rinascimento-Tech/takes-app/releases).
   The two are signed with different keys, so one cannot update the other.
 
 Android 8 or newer. Recordings, projects and what is said in them stay on the device.
