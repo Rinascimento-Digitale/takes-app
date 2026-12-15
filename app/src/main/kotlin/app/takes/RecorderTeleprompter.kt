@@ -188,14 +188,6 @@ private object TeleprompterPrefs {
     }
 }
 
-/** The name of the teleprompter scene on the camera, which a take starting now is named after; null when it is off. */
-internal fun teleprompterSceneForTake(context: Context): String? {
-    val state = TeleprompterPrefs.load(context)
-    if (!state.enabled) return null
-    val index = state.scenes.shown() ?: return null
-    return state.scenes.scenes[index].name.ifBlank { context.getString(R.string.teleprompter_scene_default, index + 1) }
-}
-
 @Composable
 internal fun rememberTeleprompterState(): TeleprompterState {
     val context = LocalContext.current
