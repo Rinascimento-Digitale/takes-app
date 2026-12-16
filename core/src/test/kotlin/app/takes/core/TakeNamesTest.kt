@@ -20,4 +20,25 @@ class TakeNamesTest {
         assertEquals("Intro – Prova 1", TakeNames.next("  Intro ", "Prova", emptyList()))
         assertEquals(255, TakeNames.next("x".repeat(400), "Take", emptyList()).length)
     }
+
+    @Test fun longSceneNamesKeepCountingAcrossTruncatedTakes() {
+        val longScene = "x".repeat(400)
+        val take1 = TakeNames.next(longScene, "Take", emptyList())
+        assertEquals(255, take1.length)
+        assert(take1.endsWith(" – Take 1"))
+
+        val take2 = TakeNames.next(longScene, "Take", listOf(take1))
+        assertEquals(255, take2.length)
+        assert(take2.endsWith(" – Take 2"))
+
+        // Crossing from 1-digit to 2-digit take numbers trims one more char from the scene and still counts on.
+        val take9 = take1.dropLast(1) + "9"
+        val take10 = TakeNames.next(longScene, "Take", listOf(take1, take9))
+        assertEquals(255, take10.length)
+        assert(take10.endsWith(" – Take 10"))
+
+        val take11 = TakeNames.next(longScene, "Take", listOf(take1, take9, take10))
+        assertEquals(255, take11.length)
+        assert(take11.endsWith(" – Take 11"))
+    }
 }

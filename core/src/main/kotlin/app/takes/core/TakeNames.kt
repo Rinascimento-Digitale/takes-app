@@ -7,13 +7,19 @@ object TakeNames {
     private const val MAX_LENGTH = 255
 
     fun next(scene: String, takeWord: String, existing: Collection<String?>): String {
-        val prefix = "${scene.trim()}$SEPARATOR$takeWord "
-        val highest = existing.mapNotNull { name -> name?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)?.toIntOrNull() }.maxOrNull() ?: 0
-        val number = " ${highest + 1}"
-        val name = prefix.trimEnd() + number
-        if (name.length <= MAX_LENGTH) return name
-        // Too long: shorten the scene, never the take number.
-        val room = MAX_LENGTH - (SEPARATOR.length + takeWord.length + number.length)
-        return scene.trim().take(room) + SEPARATOR + takeWord + number
+        val trimmed = scene.trim()
+        val suffix = "$SEPARATOR$takeWord "
+        val highest = existing.mapNotNull { name ->
+            if (name == null) return@mapNotNull null
+            val idx = name.lastIndexOf(suffix)
+            if (idx < 0) return@mapNotNull null
+            val numPart = name.substring(idx + suffix.length)
+            val n = numPart.toIntOrNull()?.takeIf { it > 0 && it.toString() == numPart } ?: return@mapNotNull null
+            val expectedScene = trimmed.take((MAX_LENGTH - suffix.length - numPart.length).coerceAtLeast(0))
+            if (name.substring(0, idx) == expectedScene) n else null
+        }.maxOrNull() ?: 0
+        val number = (highest + 1).toString()
+        val room = (MAX_LENGTH - suffix.length - number.length).coerceAtLeast(0)
+        return trimmed.take(room) + suffix + number
     }
 }
