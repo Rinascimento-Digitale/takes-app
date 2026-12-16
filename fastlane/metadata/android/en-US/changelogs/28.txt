@@ -1,0 +1,2 @@
+• Takes recorded with the teleprompter are now named after their scene ("Scene – Take N"), shown on timeline clips, in Unused takes, in Original recordings, and in exports.
+• Fixed AI Server request handling for UTF-8 text with accented characters.
