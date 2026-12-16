@@ -928,6 +928,7 @@ private fun Editor(project: Project, store: ProjectStore, exporter: Exporter, mo
     var bookmarksOpen by remember { mutableStateOf(false) }
     val soundName = stringResource(R.string.editor_sound_default_name)
     val names = remember(project.sources, soundName) { project.sources.associate { it.id to (it.originalName ?: soundName) } }
+    val clipNames = remember(project.sources) { project.sources.mapNotNull { source -> source.originalName?.let { source.id to it } }.toMap() }
 
     // The review speed, preview only as in the original (EditorView.swift:454-465): reviews of a cut, a transition or the playhead play at 1×.
     var reviewSpeed by remember { mutableDoubleStateOf(1.0) }
@@ -1574,7 +1575,7 @@ private fun Editor(project: Project, store: ProjectStore, exporter: Exporter, mo
                 }
             },
             pickBoundary = { stops -> if (stops.size == 1) placeStop(stops[0]) else if (stops.isNotEmpty()) picker.nearby = stops },
-            links = linkLayout, origins = filmOrigins, filmstrip = filmstrip,
+            links = linkLayout, origins = filmOrigins, filmstrip = filmstrip, clipNames = clipNames,
             moveDrag = session?.takeIf { !picker.picking }?.let {
                 MoveDrag(
                     drag = { seconds -> moving?.let { now -> val next = now.dragged(seconds, snap.on, scale.toDouble()); snapFeedback(now, next); moving = next } },
@@ -2541,8 +2542,10 @@ private fun Editor(project: Project, store: ProjectStore, exporter: Exporter, mo
                                         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                                     }
                                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                                        Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(take.recordedAt)), maxLines = 2)
-                                        Text(preciseLabel(take.duration), color = Muted, fontSize = 13.sp)
+                                        val recorded = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(take.recordedAt))
+                                        // A named take, such as a teleprompter scene's, leads with its name; the date moves under it.
+                                        Text(take.originalName ?: recorded, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(listOfNotNull(recorded.takeIf { take.originalName != null }, preciseLabel(take.duration)).joinToString(" · "), color = Muted, fontSize = 13.sp)
                                     }
                                     if (place >= 0) Text("${place + 1}", fontWeight = FontWeight.Bold, color = BookmarkColor, modifier = Modifier.padding(horizontal = 8.dp))
                                 }

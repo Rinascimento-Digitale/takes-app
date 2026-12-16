@@ -71,6 +71,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import app.takes.core.CaptureEffectsFile
+import app.takes.core.TakeNames
 import app.takes.core.CapturedEffectAnalysis
 import app.takes.core.ChromaScreen
 import app.takes.core.EffectPalette
@@ -142,7 +143,7 @@ class CaptureController(private val context: Context, private val store: Project
     /** A place in the order of preference; [connected] is false for a microphone that is remembered and not there. */
     data class MicrophonePreference(val key: String, val label: String, val connected: Boolean)
 
-    private class Segment(val id: String, val projectID: String, val file: File) {
+    private class Segment(val id: String, val projectID: String, val file: File, val name: String?) {
         val events = mutableListOf<CaptureEvent>()
         var nanos = 0L
         var reportedAt = 0L // when [nanos] was reported, on the elapsed-time clock; zero until the recording starts
@@ -2186,7 +2187,15 @@ class CaptureController(private val context: Context, private val store: Project
             message = context.getString(R.string.recorder_storage_short, Formatter.formatShortFileSize(context, short))
             return
         }
-        if (phase == Phase.Idle) { takeID = newID(); segmentSequence = 0 }
+        if (phase == Phase.Idle) {
+            takeID = newID()
+            segmentSequence = 0
+            // A take read from a teleprompter scene is named after it; the segments of a paused take share the name.
+            takeName = teleprompterSceneForTake(context)?.let { scene ->
+                val existing = store.projects.firstOrNull { it.id == projectID }?.sources?.map { it.originalName }.orEmpty()
+                TakeNames.next(scene, context.getString(R.string.teleprompter_take), existing)
+            }
+        }
         val id = newID()
         val file = File(folder, "${System.currentTimeMillis()}-$id.mp4")
         // The receipt beside the segment, with room kept to finish it, so that a take whose app stops is put back
@@ -2194,7 +2203,7 @@ class CaptureController(private val context: Context, private val store: Project
         try {
             store.projects.firstOrNull { it.id == projectID }?.let { project ->
                 val gain = settings.recordingGain(microphoneKey ?: PHONE_MICROPHONE)
-                TakeReceipt.write(TakeReceipt.of(project, file, takeID, id, segmentSequence, System.currentTimeMillis(), gain), file)
+                TakeReceipt.write(TakeReceipt.of(project, file, takeID, id, segmentSequence, System.currentTimeMillis(), gain, takeName), file)
             }
         } catch (problem: Exception) {
             message = context.getString(R.string.recorder_receipt_failed, problem.message.orEmpty())
@@ -2202,12 +2211,13 @@ class CaptureController(private val context: Context, private val store: Project
         }
         segmentSequence++
         segmentProject = projectID
-        begin(Segment(id, projectID, file))
+        begin(Segment(id, projectID, file, takeName))
     }
 
     private var segmentProject: String? = null
     // The take the segments belong to, and the next segment's number in it, for their receipts.
     private var takeID = ""
+    private var takeName: String? = null
     private var segmentSequence = 0
 
     // MARK: Free storage. The original's rule with a flat figure to start and no floor.
@@ -2441,7 +2451,7 @@ class CaptureController(private val context: Context, private val store: Project
         val gain = settings.recordingGain(current.microphone)
         // The live effects and Crash Zooms of the take arrive as effects of its clip: the movie itself is clean.
         val effects = current.moves.takeIf { it.isNotEmpty() }?.let { VideoEffectSettings.capturedRecipe(it, seconds).ifEmpty { null } }
-        current.indexed = store.addRecording(current.projectID, SourceMedia(id = current.id, filename = current.file.name, duration = seconds, events = events), gain, effects)
+        current.indexed = store.addRecording(current.projectID, SourceMedia(id = current.id, filename = current.file.name, duration = seconds, events = events, originalName = current.name), gain, effects)
         // In its project: the receipt has done its work.
         if (current.indexed) TakeReceipt.remove(current.file)
     }

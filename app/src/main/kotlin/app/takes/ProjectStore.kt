@@ -1342,6 +1342,7 @@ class ProjectStore(context: Context) {
         val source = SourceMedia(
             id = receipt?.segmentID ?: newID(), filename = url.name, duration = media.duration,
             recordedAt = receipt?.started ?: capture.lastModified(), events = events, audioOnly = if (media.audioOnly) true else null,
+            originalName = receipt?.name,
         )
         val indexed = try {
             project.indexTake(source, receipt, uncertain, effects)

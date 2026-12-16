@@ -31,6 +31,8 @@ data class TakeReceipt(
     val captureCount: Int = 0,
     val gainDB: Double = 0.0,
     val indexed: Boolean = false,
+    /** The take's name from its teleprompter scene, given to its source; null for an unnamed take. */
+    val name: String? = null,
 ) {
     companion object {
         /** The folder of a project that holds the receipts, as in the original. */
@@ -49,7 +51,7 @@ data class TakeReceipt(
          * (YouRec/ProjectRecovery.swift:259-291): with the place the takes go and the state of the edit
          * when one is chosen, else none.
          */
-        fun of(project: Project, movie: File, takeID: String, segmentID: String, sequence: Int, started: Long, gainDB: Double): TakeReceipt {
+        fun of(project: Project, movie: File, takeID: String, segmentID: String, sequence: Int, started: Long, gainDB: Double, name: String? = null): TakeReceipt {
             val insertion = project.recordingInsertion
             return TakeReceipt(
                 projectID = project.id, takeID = takeID, segmentID = segmentID, sequence = sequence, filename = movie.name, started = started,
@@ -57,6 +59,7 @@ data class TakeReceipt(
                 revision = if (insertion == null) null else project.snapshots.getOrNull(project.historyCursor)?.filename(),
                 captureCount = if (insertion == null) 0 else project.captureLedger.size,
                 gainDB = gainDB,
+                name = name,
             )
         }
 

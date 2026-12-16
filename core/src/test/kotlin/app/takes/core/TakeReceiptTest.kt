@@ -43,6 +43,20 @@ class TakeReceiptTest {
         assertFalse(TakeReceipt.reserve(file).exists())
     }
 
+    /** The name of a teleprompter take is kept, so a take brought back after a crash keeps it; older receipts have none. */
+    @Test fun aReceiptKeepsTheTakeName() {
+        val project = Project("Trip")
+        val folder = temporary.newFolder(project.id + "-named")
+        val segment = newID()
+        val file = movie(folder, segment)
+        val receipt = TakeReceipt.of(project, file, newID(), segment, 0, 42L, 0.0, name = "Kitchen – Take 2")
+        TakeReceipt.write(receipt, file)
+        assertEquals("Kitchen – Take 2", TakeReceipt.read(file, project.id)?.name)
+        val older = documentJson.encodeToString(TakeReceipt.serializer(), receipt.copy(name = null))
+        assertFalse(older.contains("\"name\""))
+        assertNull(documentJson.decodeFromString(TakeReceipt.serializer(), older).name)
+    }
+
     /** YouRec/ProjectRecovery.swift:327-345: reserves no segment holds go; one without its movie counts. */
     @Test fun abandonedReservesAreReclaimed() {
         val folder = temporary.newFolder("p")

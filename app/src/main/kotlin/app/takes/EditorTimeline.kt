@@ -209,6 +209,8 @@ internal fun Timeline(
     origins: Map<String, Double> = emptyMap(),
     /** The thumbnails of the edited picture; null shows the footage as recorded. */
     filmstrip: FilmstripView? = null,
+    /** The names of the sources that have one, such as a teleprompter take's, shown on their clips. */
+    clipNames: Map<String, String> = emptyMap(),
 ) {
     val density = LocalDensity.current
     // The gesture below outlives recompositions; always call the latest callbacks.
@@ -481,6 +483,7 @@ internal fun Timeline(
                 openTitle = openTitle, openImage = openImage, select = { onSelect(it, null) },
                 toggle = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggle(it, null) },
                 focusTransition = focusTransition, soundless = soundless, markers = markers, links = links, origins = origins, filmstrip = filmstrip,
+                clipNames = clipNames,
             )
             // Clips sit at their timeline position; a dissolve draws the incoming clip over the end of the previous one.
             else Box(Modifier.width(width).height(TileSize + WaveHeight).offset { IntOffset(shift.roundToInt(), 0) }, Alignment.CenterStart) {
@@ -498,6 +501,7 @@ internal fun Timeline(
                             select = { onSelect(clip.id, null) }, toggle = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onToggle(clip.id, null) },
                             soundless = clip.id in soundless, linkedParts = links?.edges?.get(clip.id)?.memberCount ?: 0,
                             start = TimelineEditing.clipStart(clips, index), origin = origins[clip.id] ?: TimelineEditing.clipStart(clips, index), filmstrip = filmstrip,
+                            name = clipNames[clip.sourceID],
                         )
                     }
                 }
@@ -642,6 +646,8 @@ internal fun ClipStrip(
     start: Double = offset.toDouble() / pixelsPerSecond, origin: Double = start,
     /** The thumbnails of the edited picture; null shows the footage as recorded. */
     filmstrip: FilmstripView? = null,
+    /** The name of the footage, such as "Kitchen – Take 2"; null for none. */
+    name: String? = null,
 ) {
     val density = LocalDensity.current
     val group = linkedParts.takeIf { it > 1 }?.let { stringResource(R.string.timeline_linked_group, it) }
@@ -695,6 +701,7 @@ internal fun ClipStrip(
                 onLongClick(toggleLabel) { onToggle(); true }
                 // Said of a part of a linked group (YouRec/EditorTimeline.swift:613-615 at 57e5d91).
                 if (group != null) stateDescription = group
+                if (name != null) contentDescription = name
             },
     ) {
         Column {
@@ -781,6 +788,12 @@ internal fun ClipStrip(
                     // Clear of the trim grip when the bar starts with the clip.
                     .padding(start = if (current && from == clip.start) 13.dp else 3.dp, end = 3.dp),
             )
+        }
+        // The footage's name, at the start of the clip, clear of the trim grip.
+        name?.let {
+            Text(it, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopStart).padding(top = 18.dp, start = 14.dp, end = 12.dp)
+                    .background(Color(0xCC000000), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp))
         }
         // What has been done to the picture, named over it.
         listOfNotNull(clip.color?.label(), stringResource(R.string.editor_tag_crop).takeIf { clip.crop != null }, clip.speed?.let { speedLabel(it.rate) }).joinToString(" · ").takeIf { it.isNotEmpty() }?.let { tags ->
@@ -978,6 +991,7 @@ private fun PictureRows(
     links: TimelineLinkLayout? = null,
     origins: Map<String, Double> = emptyMap(),
     filmstrip: FilmstripView? = null,
+    clipNames: Map<String, String> = emptyMap(),
 ) {
     val density = LocalDensity.current
     val tile = rowTile(rows)
@@ -1008,6 +1022,7 @@ private fun PictureRows(
                     trimsEnd = trim?.leading == false || rows.trimsRight.getOrElse(index) { true },
                     offset = (rows.starts[index] * pixelsPerSecond).toFloat(), pixelsPerSecond = pixelsPerSecond, viewport = viewport, scroll = scroll,
                     openTitle = { openTitle(index, it) }, openImage = { openImage(index, it) }, select = { select(clip.id) }, toggle = { toggle(clip.id) },
+                    name = clipNames[clip.sourceID],
                     top = clipTop, tileHeight = clipTile, waveHeight = clipWave,
                     outline = GhostColor.takeIf { clip.id in rows.moving }, soundless = clip.id in soundless, linkedParts = links?.edges?.get(clip.id)?.memberCount ?: 0,
                     start = rows.starts[index], origin = origins[clip.id] ?: rows.starts[index], filmstrip = filmstrip,
