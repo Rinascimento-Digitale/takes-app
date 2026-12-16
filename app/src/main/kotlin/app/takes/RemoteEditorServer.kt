@@ -12,6 +12,7 @@ import app.takes.core.EditState
 import app.takes.core.Project
 import app.takes.core.RemoteEditException
 import app.takes.core.RemoteEditorCommand
+import app.takes.core.readRemoteHttpRequest
 import app.takes.core.Size
 import app.takes.core.SubtitleEditing
 import app.takes.core.TrackEditState
@@ -28,7 +29,6 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.net.URLDecoder
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.SSLServerSocket
@@ -527,34 +527,12 @@ internal class RemoteEditorServer {
 
     private suspend fun handleClient(socket: SSLSocket) {
         socket.use { s ->
-            val input = s.inputStream.bufferedReader()
-            val requestLine = input.readLine() ?: return
-            val parts = requestLine.split(" ")
-            if (parts.size < 2) return
-            val method = parts[0].uppercase()
-            val rawTarget = parts[1]
-            val qIdx = rawTarget.indexOf('?')
-            val path = if (qIdx >= 0) rawTarget.substring(0, qIdx) else rawTarget
-            val query = if (qIdx >= 0) parseQuery(rawTarget.substring(qIdx + 1)) else emptyMap()
-
-            val headers = HashMap<String, String>()
-            while (true) {
-                val line = input.readLine() ?: break
-                if (line.isEmpty()) break
-                val colon = line.indexOf(':')
-                if (colon > 0) {
-                    headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
-                }
-            }
-            val contentLength = headers["content-length"]?.toIntOrNull()?.coerceIn(0, 4 * 1024 * 1024) ?: 0
-            val bodyChars = CharArray(contentLength)
-            var read = 0
-            while (read < contentLength) {
-                val n = input.read(bodyChars, read, contentLength - read)
-                if (n < 0) break
-                read += n
-            }
-            val bodyBytes = String(bodyChars, 0, read).toByteArray(Charsets.UTF_8)
+            val request = readRemoteHttpRequest(s.inputStream) ?: return
+            val method = request.method
+            val path = request.path
+            val query = request.query
+            val headers = request.headers
+            val bodyBytes = request.body
 
             val cookie = headers["cookie"].orEmpty()
             val validCookie = sessionCookie != null && cookie.contains("YouRecSession=$sessionCookie")
@@ -599,20 +577,6 @@ internal class RemoteEditorServer {
             out.write(reply.body)
             out.flush()
         }
-    }
-
-    private fun parseQuery(raw: String): Map<String, String> {
-        if (raw.isEmpty()) return emptyMap()
-        val map = LinkedHashMap<String, String>()
-        for (pair in raw.split('&')) {
-            val eq = pair.indexOf('=')
-            if (eq > 0) {
-                val k = URLDecoder.decode(pair.substring(0, eq), "UTF-8")
-                val v = URLDecoder.decode(pair.substring(eq + 1), "UTF-8")
-                map[k] = v
-            }
-        }
-        return map
     }
 
     private fun statusText(code: Int): String = when (code) {
