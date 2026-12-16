@@ -584,7 +584,7 @@ class CaptureController(private val context: Context, private val store: Project
     }
 
     // CameraX keeps the audio source to itself (a restricted API): there is no public way
-    // to record from a headset, which needs the voice communication source. Check this
+    // to record from a Bluetooth headset, which needs the voice communication source. Check this
     // call again whenever the camera library is updated.
     @SuppressLint("RestrictedApi")
     private fun recorder(audioSource: Int) = Recorder.Builder().setAudioSource(audioSource).also { originalSound(it, audioSource) }
@@ -595,11 +595,12 @@ class CaptureController(private val context: Context, private val store: Project
      * profile: mono at 96 kbit/s on a Pixel 9a, which sounds smaller and duller beside its own camera's stereo.
      * The library takes these values in its media spec, which its builder keeps to itself, so the spec is reached
      * by its field (kept from R8 in proguard-rules.pro); where that or stereo capture is missing, the profile stays.
-     * A headset, on the communication source, is a mono voice line and keeps the profile too.
+     * A wired or USB microphone, on the microphone source, is recorded the same way. A Bluetooth headset, on the
+     * communication source, is a mono voice line and keeps the profile.
      */
     @SuppressLint("RestrictedApi")
     private fun originalSound(builder: Recorder.Builder, audioSource: Int) {
-        if (audioSource != MediaRecorder.AudioSource.CAMCORDER) return
+        if (audioSource != MediaRecorder.AudioSource.CAMCORDER && audioSource != MediaRecorder.AudioSource.MIC) return
         if (AudioRecord.getMinBufferSize(ORIGINAL_SAMPLE_RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT) <= 0) return
         runCatching {
             val field = Recorder.Builder::class.java.getDeclaredField("mMediaSpecBuilder").apply { isAccessible = true }
@@ -1878,8 +1879,11 @@ class CaptureController(private val context: Context, private val store: Project
             return
         }
         if (!attached) return
-        val found = audioManager.availableCommunicationDevices
-            .filter { kind(it) != Kind.Other }
+        // A wired or USB microphone is found among the inputs: one that only records, such as a USB-C lavalier,
+        // is no communication device. The phone and Bluetooth are reached by their communication route.
+        val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).filter { kind(it) == Kind.Wired || kind(it) == Kind.Usb }
+        val routed = audioManager.availableCommunicationDevices.filter { kind(it) == Kind.Phone || kind(it) == Kind.Bluetooth }
+        val found = (inputs + routed)
             // The phone offers its speaker and its earpiece; the speaker route listens from a distance.
             .sortedBy { it.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
             .map { MicrophoneChoice(key(it), describe(it), it) }
@@ -1922,16 +1926,19 @@ class CaptureController(private val context: Context, private val store: Project
 
     /**
      * Asks the system for [choice]. The phone's own microphones are recorded with the camcorder source and no
-     * route; any other needs the route and the communication source, the only one that follows it.
+     * route. A wired or USB microphone needs no route either: the microphone source, which the system sends to
+     * one before the phone's, and which applies no echo cancellation or gain control. A Bluetooth headset needs
+     * the route and the communication source, the only one that follows it.
      */
     @RequiresApi(Build.VERSION_CODES.S)
     private fun request(choice: MicrophoneChoice) {
-        if (choice.key == PHONE_MICROPHONE) {
+        val plugged = kind(choice.device) == Kind.Wired || kind(choice.device) == Kind.Usb
+        if (choice.key == PHONE_MICROPHONE || plugged) {
             silence?.release()
             silence = null
             audioManager.clearCommunicationDevice()
             requestedMicrophone = choice.key
-            useAudioSource(MediaRecorder.AudioSource.CAMCORDER)
+            useAudioSource(if (plugged) MediaRecorder.AudioSource.MIC else MediaRecorder.AudioSource.CAMCORDER)
         } else if (audioManager.setCommunicationDevice(choice.device)) {
             requestedMicrophone = choice.key
             holdRoute()
