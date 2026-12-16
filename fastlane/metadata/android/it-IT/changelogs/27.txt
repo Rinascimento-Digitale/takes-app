@@ -1,0 +1,3 @@
+• Teleprompter in modalità Parole: il testo avanza una parola alla volta a ritmo fisso (parole/s) evidenziando la parola corrente sulla riga di lettura.
+• Editor Scene nel teleprompter: organizza il testo in scene con nome e passa dall'una all'altra sulla fotocamera.
+• Corretta la registrazione da microfoni cablati e USB (come i lavalier USB-C) usando la sorgente MIC senza cancellazione dell'eco.

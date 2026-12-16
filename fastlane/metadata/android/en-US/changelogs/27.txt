@@ -1,0 +1,3 @@
+• Teleprompter Words mode: advances word by word at a fixed words/s pace with the current word highlighted on the reading line.
+• Teleprompter Scenes editor: organize scripts into named scenes and switch between them on camera.
+• Fixed recording from wired and USB microphones (such as USB-C lavaliers) using the MIC source without echo cancellation.
