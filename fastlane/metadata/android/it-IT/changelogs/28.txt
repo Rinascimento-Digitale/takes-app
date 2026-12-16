@@ -1,0 +1,2 @@
+• Le riprese registrate con il teleprompter ora prendono il nome dalla scena ("Scena – Prova N"), mostrato sulle clip in timeline, in Riprese non usate, in Riprese originali ed export.
+• Corretta la gestione delle richieste AI Server per testi UTF-8 con caratteri accentati.
