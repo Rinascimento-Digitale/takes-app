@@ -13,7 +13,12 @@ if [ "${CI:-}" = "true" ]; then
   adb uninstall app.takes.dev.test > /dev/null 2>&1 || true
   adb uninstall app.takes.dev > /dev/null 2>&1 || true
 fi
-./gradlew :app:installDebug :app:installDebugAndroidTest
+if [ "${CI:-}" = "true" ] && [ -f app/build/outputs/apk/debug/app-debug.apk ] && [ -f app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ]; then
+  adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+  adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+else
+  ./gradlew :app:installDebug :app:installDebugAndroidTest
+fi
 
 report="$(mktemp)"
 trap 'rm -f "$report"' EXIT
