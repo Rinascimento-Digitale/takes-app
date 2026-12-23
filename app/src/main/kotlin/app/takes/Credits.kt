@@ -28,7 +28,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 private const val ORIGINAL = "https://github.com/antirez/YouRecApp"
-private const val PRIVACY = "https://github.com/Rinascimento-Tech/takes-app/blob/main/PRIVACY.md"
+private const val PRIVACY = "https://github.com/Rinascimento-Digitale/takes-app/blob/main/PRIVACY.md"
 
 /**
  * Where the app comes from and the licenses of everything shipped in it. The
