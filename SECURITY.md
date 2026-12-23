@@ -6,7 +6,7 @@ Please do not open a public issue for a security problem.
 
 Report it privately through GitHub: on the repository's **Security** tab choose
 **Report a vulnerability**, or go to
-<https://github.com/Rinascimento-Tech/takes-app/security/advisories/new>. Only the maintainer sees
+<https://github.com/Rinascimento-Digitale/takes-app/security/advisories/new>. Only the maintainer sees
 the report.
 
 Say what is affected and how to reproduce it: the app version, where the app came from
@@ -27,7 +27,7 @@ What is in scope, for example:
 ## Supported versions
 
 Fixes are made on `main` and shipped in the next release. Only the latest release, on
-Google Play and on the [releases page](https://github.com/Rinascimento-Tech/takes-app/releases),
+Google Play and on the [releases page](https://github.com/Rinascimento-Digitale/takes-app/releases),
 is supported; older versions do not receive fixes.
 
 ## Privacy
