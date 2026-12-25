@@ -1,0 +1,2 @@
+• Aggiunto un server MCP per l'AI Server (in tools/mcp/) con elenco di sorgenti e riprese per scena e modifica opzionale delle scene del teleprompter.
+• Le impostazioni del teleprompter ora si aggiornano in tempo reale quando le scene vengono modificate da remoto.
