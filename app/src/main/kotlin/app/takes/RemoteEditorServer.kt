@@ -56,6 +56,7 @@ internal class RemoteReply(
 
 internal class RemoteEditorAPI {
     var teleprompter: RemoteTeleprompter? = null
+    var recorder: RemoteCamera? = null
     private var store: ProjectStore? = null
     private var projectId: String? = null
     private val allowedProjects = LinkedHashSet<String>()
@@ -99,6 +100,7 @@ internal class RemoteEditorAPI {
 
     fun end() {
         teleprompter = null
+        recorder = null
         receipts.clear()
         drafts.clear()
         sheets.clear()
@@ -128,9 +130,18 @@ internal class RemoteEditorAPI {
         return try {
             when {
                 method == "GET" && path == "/get-api-doc" -> documentation()
+                path == "/recorder" && (method == "GET" || method == "POST") -> {
+                    val camera = recorder ?: throw RemoteEditException("Recorder access was not approved.", 403)
+                    val project = approvedProject()
+                    camera.handle(
+                        project, teleprompter != null, bodyBytes.takeIf { method == "POST" },
+                        canLeaveEditor = store?.importing == null && (project.sources.isEmpty() || canEdit?.invoke() == true),
+                    )
+                }
+                method == "GET" && path == "/sources" -> sources()
+                recorder?.showing == true -> RemoteReply.error(409, "Close the recorder before using the editor.")
                 method == "GET" && path == "/timeline" -> timeline()
                 path == "/scenes" && (method == "GET" || method == "PUT") -> scenes(method, bodyBytes)
-                method == "GET" && path == "/sources" -> sources()
                 method == "GET" && path == "/projects" -> projects()
                 method == "GET" && path == "/transcript" -> transcript(query)
                 method == "GET" && path == "/frame" -> frame(query)
@@ -181,6 +192,13 @@ internal class RemoteEditorAPI {
             .put("/commit", "Takes draft UUID from /draft and commits it.")
             .put("/seek", "Add time to show a frame in the phone editor.")
             .put("/play and /pause", "Control the phone's transport. Pause returns the stopped timestamp.")
+        if (recorder != null) {
+            reads.put("GET /recorder", "Camera capabilities, recorder state, elapsed seconds, take and recorder revision.")
+            writes.put("POST /recorder",
+                "Use the revision from GET /recorder and action: open, close, start, pause, resume, stop, " +
+                    "lens (camera ID), zoom (zoom ratio), focus (locked and optional position 0..1). " +
+                    "Poll GET while opening or saving. Never retry a write.")
+        }
         if (teleprompter != null) {
             writes.put("PUT /scenes", "Replace all shared scenes with JSON {revision, current, scenes:[{name,text}]}. Use the revision from GET /scenes. No project undo.")
         }
@@ -191,7 +209,7 @@ internal class RemoteEditorAPI {
                 .put("id", p.id)
                 .put("revision", rev)
                 .put("time", "All times are seconds on the edited timeline. Ranges are [start,end).")
-                .put("session", "Reuse the HTTPS pin and session cookie from this connection. All routes are relative. Keep the editor open.")
+                .put("session", "Reuse the HTTPS pin and session cookie from this connection. All routes are relative. Keep Takes in the foreground.")
                 .put("workflow", "GET /timeline, /transcript and /sheet. Inspect a passage, then POST /draft. Inspect the draft, POST /commit when satisfied. Each commit is one Undo.")
                 .put("reads", reads)
                 .put("writes", writes),
@@ -468,7 +486,7 @@ internal class RemoteEditorAPI {
     }
 }
 
-internal class RemoteEditorServer {
+internal class RemoteEditorServer(private val camera: () -> RemoteCamera) {
     val api = RemoteEditorAPI()
 
     var running by mutableStateOf(false)
@@ -530,11 +548,12 @@ internal class RemoteEditorServer {
         }
     }
 
-    fun approve(allow: Boolean, teleprompter: RemoteTeleprompter? = null) {
+    fun approve(allow: Boolean, teleprompter: RemoteTeleprompter? = null, allowRecorder: Boolean = false) {
         val currentPending = pending
         pending = null
         if (allow) {
             api.teleprompter = teleprompter
+            api.recorder = if (allowRecorder) camera() else null
             if (sessionCookie == null) sessionCookie = UUID.randomUUID().toString()
             peer = currentPending ?: "Computer"
         }
@@ -568,7 +587,9 @@ internal class RemoteEditorServer {
             val bodyBytes = request.body
 
             val cookie = headers["cookie"].orEmpty()
-            val validCookie = sessionCookie != null && cookie.contains("YouRecSession=$sessionCookie")
+            val validCookie = withContext(Dispatchers.Main) {
+                sessionCookie != null && cookie.split(';').any { it.trim() == "YouRecSession=$sessionCookie" }
+            }
 
             val reply: RemoteReply
             if (!validCookie) {
@@ -582,7 +603,7 @@ internal class RemoteEditorServer {
                     }
                     val allowed = decision.await()
                     if (allowed && sessionCookie != null) {
-                        val base = api.handle(method, path, query, bodyBytes)
+                        val base = withContext(Dispatchers.Main) { api.handle(method, path, query, bodyBytes) }
                         val setCookie = "YouRecSession=$sessionCookie; Path=/; HttpOnly; Secure; SameSite=Strict"
                         reply = RemoteReply(base.status, base.contentType, base.body, base.headers + ("Set-Cookie" to setCookie))
                     } else {
@@ -593,7 +614,10 @@ internal class RemoteEditorServer {
                 }
             } else {
                 reply = withContext(Dispatchers.Main) {
-                    if (method == "PUT" && path == "/scenes" && headers["content-length"]?.toIntOrNull() != bodyBytes.size) {
+                    if (method == "POST" && path == "/recorder" &&
+                        (bodyBytes.size > 4096 || headers["content-length"]?.toIntOrNull() != bodyBytes.size)) {
+                        RemoteReply.error(400, "Incomplete or oversized recorder command.")
+                    } else if (method == "PUT" && path == "/scenes" && headers["content-length"]?.toIntOrNull() != bodyBytes.size) {
                         RemoteReply.error(400, "Incomplete or oversized scene document.")
                     } else {
                         api.handle(method, path, query, bodyBytes)

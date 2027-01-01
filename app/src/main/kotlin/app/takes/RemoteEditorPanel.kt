@@ -149,6 +149,7 @@ internal fun RemoteEditorDialog(
 
     val pendingPeer = server.pending
     if (pendingPeer != null) {
+        var shareRecorder by remember(pendingPeer) { mutableStateOf(false) }
         var shareScenes by remember(pendingPeer) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { server.approve(false) },
@@ -164,11 +165,19 @@ internal fun RemoteEditorDialog(
                         Checkbox(checked = shareScenes, onCheckedChange = null)
                         Text(stringResource(R.string.ai_server_share_scenes), Modifier.padding(start = 12.dp))
                     }
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(shareRecorder, role = Role.Checkbox) { shareRecorder = it }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = shareRecorder, onCheckedChange = null)
+                        Text(stringResource(R.string.ai_server_share_recorder), Modifier.padding(start = 12.dp))
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    server.approve(true, if (shareScenes) remoteTeleprompter(context) else null)
+                    server.approve(true, if (shareScenes) remoteTeleprompter(context) else null, shareRecorder)
                     onDismiss()
                 }) {
                     Text(stringResource(R.string.ai_server_allow))

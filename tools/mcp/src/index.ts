@@ -6,6 +6,7 @@ import { z } from "zod";
 import { commitInput, draftResult, editInput, editResult, revision } from "./edits.js";
 import { replacement, sceneList, splitInput, splitResult, splitScript, updateInput } from "./scenes.js";
 import { grouped, groupTakes, inventory } from "./takes.js";
+import { cameraInput, recordingInput, recorderStatus } from "./recorder.js";
 import { Phone, settings } from "./phone.js";
 
 const skills = await loadSkills(fileURLToPath(new URL("../skills/", import.meta.url)), { strict: true });
@@ -103,6 +104,27 @@ serveStdio(() => {
     const next = replacement(await scenes(), input);
     return result(sceneList, await phone().json("/scenes", next));
   });
+
+  server.registerTool("recorder_status", {
+    description: "Read the phone recorder, camera controls, elapsed seconds and last take. Requires separate on-phone approval. Poll while opening or saving.",
+    inputSchema: {},
+    outputSchema: recorderStatus,
+    annotations: read,
+  }, async () => result(recorderStatus, await phone().json("/recorder")));
+
+  server.registerTool("camera", {
+    description: "Open or close the phone preview, select a lens, set zoom or lock/unlock focus. Opening does not record. Stop and save before closing.",
+    inputSchema: cameraInput,
+    outputSchema: recorderStatus,
+    annotations: write,
+  }, async ({ revision, command }) => result(recorderStatus, await phone().json("/recorder", { revision, ...command })));
+
+  server.registerTool("recording", {
+    description: "Start a new take, pause, resume or stop and save on the phone. Only record on explicit request. After a timeout check recorder_status, never retry blindly.",
+    inputSchema: recordingInput,
+    outputSchema: recorderStatus,
+    annotations: write,
+  }, async input => result(recorderStatus, await phone().json("/recorder", input)));
 
   server.registerTool("transcript", {
     description: "Read timestamped subtitle cues overlapping a range, or all cues if omitted.",

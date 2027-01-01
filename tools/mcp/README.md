@@ -33,15 +33,16 @@ on demand. The host decides whether to approve and activate a skill.
 
 Try asking your host to “Prepare a 30-second interview cut using takes-rough-cut.
 Show me the proposed cut and wait for my approval.” Hosts that only support tools
-can still use all fifteen tools. Review the skill you want and give its
+can still use all eighteen tools. Review the skill you want and give its
 instructions to the host manually if needed.
 Loading instructions grants no project access. Keep confirmation enabled for
-`commit`, `edits` and `update_scenes` because instructions alone cannot enforce approval.
+`camera`, `recording`, `commit`, `edits` and `update_scenes` because instructions alone cannot enforce approval.
 
 ## Connect a phone
 
 1. Put the phone and computer on the same trusted Wi-Fi network. Open a project
-   in Takes and start **Tools → AI Server**. Leave the dialog open until you
+   in Takes and start **Tools → AI Server** in the editor. For an empty
+   project, tap **AI Server** directly in the editor. Leave the dialog open until you
    approve the connection.
 2. Copy the HTTPS URL and the full `sha256//` pin from the phone's instructions.
    You can also show the pin in the details panel. Keep these values in your
@@ -69,8 +70,8 @@ Loading instructions grants no project access. Keep confirmation enabled for
 4. Restart the desktop client and ask it to **read the Takes timeline**.
    Listing tools works offline. The first call prompts on the phone. Check
    the computer's IP address. If you want this computer to read and change the
-   shared teleprompter, check the optional box before tapping **Allow**. Keep
-   the editor open.
+   shared teleprompter, check the scenes box. Camera and recording have a
+   separate checkbox. Both default to off. Tap **Allow** and keep Takes in the foreground.
 5. Try “Show a 3 by 3 contact sheet of the first ten seconds, then seek to
    the first frame where I appear.” Use **Disconnect** on the phone to finish.
 
@@ -92,6 +93,9 @@ Timeline positions and durations are in seconds. Source `recordedAt` uses Unix m
 | `split_script` | `script`, optional `prefix` | Local preview of numbered scenes, no phone needed |
 | `scenes` | None | Shared scenes, camera selection, enabled state and script revision |
 | `update_scenes` | Script `revision` and `change` | Saves one change and returns the resulting script |
+| `recorder_status` | None | Recorder revision, state, elapsed seconds, capabilities and latest take |
+| `camera` | Recorder `revision` and `command` | Open or close preview, choose lens, set zoom or focus |
+| `recording` | Recorder `revision` and `action` | Start, pause, resume or stop and save |
 | `transcript` | Optional `start`, `end` | Overlapping subtitle cues, empty if there are no subtitles |
 | `frame` | `time`, optional `size` set to `full`, optional `draft` UUID | JPEG preview |
 | `sheet` | Optional `start`, `end`, `size` (2–8, default 4), `draft` UUID | Tile timestamps and JPEG grid |
@@ -100,6 +104,43 @@ Timeline positions and durations are in seconds. Source `recordedAt` uses Unix m
 | `draft` | `revision`, `operations`, optional `name` | Draft UUID and duration. Leaves the project unchanged. |
 | `commit` | `revision`, `draft` | Applies a draft and returns the new revision and duration |
 | `edits` | Same as `draft` | Applies the operations immediately and returns the new revision and duration |
+
+## Record from the computer
+
+Use an Android build with `GET /recorder` and `POST /recorder`. Grant Android camera
+access locally and grant microphone access if you want sound. Check the separate
+recorder box during connection. The computer can now record without another
+prompt on the phone. Keep client confirmation enabled for camera and recording.
+
+1. Prepare scenes before opening the camera. Call `recorder_status` and use the
+   latest **recorder** revision for every command. Each accepted command consumes
+   its revision. After any error or timeout, read status again before deciding
+   what to do. Never replay a start.
+2. Call `camera` with `{"revision":"…","command":{"action":"open"}}`.
+   The preview appears on the phone only. Wait for `idle` and check `audioEnabled`.
+   The recorder can meter audio during preview. Opening never starts a take.
+3. For a single camera, use any of these `command` values where supported.
+   Use IDs and ranges from the status response. Controls vary by lens.
+
+   | Command | What it does |
+   | --- | --- |
+   | `{"action":"lens","camera":"1"}` | Select a listed camera ID |
+   | `{"action":"zoom","zoom":1.5}` | Set a ratio inside `zoomRange` |
+   | `{"action":"focus","locked":true}` | Lock focus. Add `"position":0.4` for manual focus, from near (0) to far (1). Set `locked` to false to release. |
+
+4. On explicit request call `recording` with `{"revision":"…","action":"start"}`.
+   Use `pause` then `resume` to add segments to the same take, or `stop` to finish
+   from recording or paused. Poll `recorder_status` during `opening` and `saving`.
+   Local controls still work and can invalidate a pending command.
+5. Check `take.complete`, `take.duration` and `take.sourceIDs` after saving.
+   A missing segment needs attention on the phone. A new start creates another take.
+   Use `camera` with `{"revision":"…","command":{"action":"close"}}` to return
+   to the editor. Read the updated `timeline` before editing. The playback tool
+   `pause` is separate from the recording action.
+
+Use **Disconnect** to revoke remote control. If recording, use the local stop button
+to finish the take. Opening Projects or putting Takes in the background ends
+the session. Losing the network alone does not stop a take.
 
 ## Write a teleprompter script
 

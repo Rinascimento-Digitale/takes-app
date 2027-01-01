@@ -53,6 +53,18 @@ async function setup(t, pin = tls.pin) {
       return res.end("{}");
     }
     if (req.headers.cookie !== cookie || server.expired) return res.writeHead(401).end();
+    if (req.url === "/recorder") {
+      if (!server.recorder) return res.writeHead(404).end();
+      if (server.denied) return res.writeHead(403).end();
+      if (req.method === "GET") return res.end(JSON.stringify(server.recorder));
+      if (req.method !== "POST") return res.writeHead(405).end();
+      if (command.revision !== server.recorder.revision) {
+        return res.writeHead(409).end('{"error":"Recorder changed. Read /recorder again."}');
+      }
+      server.recorder.revision = randomUUID();
+      if (server.dropReply) return req.socket.destroy();
+      return res.end(JSON.stringify(server.recorder));
+    }
     if (req.url === "/scenes") {
       if (!server.prompt) return res.writeHead(404).end();
       if (server.denied) return res.writeHead(403).end();
@@ -122,8 +134,8 @@ test("discovery is offline and concurrent calls share one approval", async t => 
   const { client, call, requests } = await setup(t);
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ["commit", "draft", "edits", "frame", "pause", "play", "scenes", "seek", "sheet", "sources", "split_script", "takes", "timeline", "transcript", "update_scenes"]);
-  for (const name of ["commit", "edits", "update_scenes"]) {
+    ["camera", "commit", "draft", "edits", "frame", "pause", "play", "recorder_status", "recording", "scenes", "seek", "sheet", "sources", "split_script", "takes", "timeline", "transcript", "update_scenes"]);
+  for (const name of ["camera", "commit", "edits", "recording", "update_scenes"]) {
     assert.equal(tools.find(tool => tool.name === name).annotations.destructiveHint, true);
   }
   const schema = tools.find(tool => tool.name === "draft").inputSchema;
@@ -444,4 +456,37 @@ test("a stale scene revision and a race during save never overwrite the new scri
   assert.match(race.content[0].text, /Scenes changed/);
   assert.equal(requests.filter(req => req.method === "PUT").length, 1);
   assert.equal(server.prompt.scenes[0].text, "A");
+});
+
+test("recorder controls use a separate revision, route and approval", async t => {
+  const { call, requests, server } = await setup(t);
+  assert.match((await call("recorder_status")).content[0].text, /Update the phone/);
+  server.recorder = { revision: randomUUID(), state: "idle", ready: true, elapsed: 0 };
+  server.denied = true;
+  assert.match((await call("recorder_status")).content[0].text, /Approve camera/);
+  server.denied = false;
+  const { revision } = (await call("recorder_status")).structuredContent;
+  const command = { action: "focus", locked: true, position: 0.3 };
+  const changed = await call("camera", { revision, command });
+  assert.deepEqual(requests.at(-1).body, { revision, ...command });
+  assert.match((await call("recording", { revision, action: "start" })).content[0].text, /Recorder changed/);
+  const pause = { revision: changed.structuredContent.revision, action: "pause" };
+  await call("recording", pause);
+  assert.equal(requests.at(-1).path, "/recorder");
+  assert.deepEqual(requests.at(-1).body, pause);
+  assert.equal(requests.at(-1).method, "POST");
+});
+
+test("bad camera commands stay local and a lost start response is never retried", async t => {
+  const { call, requests, server } = await setup(t);
+  const revision = randomUUID();
+  server.recorder = { revision, state: "idle", ready: true, elapsed: 0 };
+  for (const command of [
+    { action: "zoom", zoom: 0 }, { action: "lens" }, { action: "start" },
+    { action: "focus", locked: false, position: 0.2 }, { action: "open", start: true },
+  ]) assert.equal((await call("camera", { revision, command })).isError, true);
+  assert.equal(requests.length, 0);
+  server.dropReply = true;
+  assert.equal((await call("recording", { revision, action: "start" })).isError, true);
+  assert.equal(requests.filter(r => r.method === "POST").length, 1);
 });

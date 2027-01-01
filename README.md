@@ -17,8 +17,10 @@ YouRec name and icon are reserved by its author, so this port has its own.
 - or the APK attached to each [GitHub release](https://github.com/Rinascimento-Digitale/takes-app/releases).
   The two are signed with different keys, so one cannot update the other.
 
-Android 8 or newer. Recordings, projects and what is said in them stay on the device.
-The app uses the network for one thing: downloading a model when you ask for it, the speech
+Android 8 or newer. On this branch, the optional [MCP recorder](tools/mcp/README.md#record-from-the-computer)
+lets an approved computer operate the phone over local Wi-Fi. Build both the app and
+desktop server from this branch to use it. The recorder preview stays on the phone.
+The app also uses the network to download models on request, including the speech
 model for subtitles (about 987 MB or 375 MB depending on the model, from Hugging Face) or
 the model of a speech restoration stage of Enhance audio (LavaSR v2, about 56 MB from
 GitHub; VoiceFixer, about 415 MB from Hugging Face).

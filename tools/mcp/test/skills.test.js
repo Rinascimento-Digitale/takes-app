@@ -40,7 +40,7 @@ for (const mode of ["auto", "legacy"]) {
     const script = await skills.read(entries.find(s => s.frontmatter.name === "takes-script"));
     assert.ok(script.verified);
     assert.match(script.body, /update_scenes/);
-    assert.equal((await client.listTools()).tools.length, 15);
+    assert.equal((await client.listTools()).tools.length, 18);
     t.diagnostic(`${entry.uri} and assembly.md verified over ${client.getProtocolEra()} MCP`);
   });
 }

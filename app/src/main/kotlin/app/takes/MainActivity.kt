@@ -33,6 +33,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +54,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -109,7 +113,25 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color.White, onPrimary = Color.Black, error = RecordRed)) {
                 Surface(Modifier.fillMaxSize(), color = Color.Black) {
                     var tab by rememberSaveable { mutableIntStateOf(app.tab) }
-                    SideEffect { app.tab = tab }
+                    // The approved session follows this project between editor and recorder only.
+                    val remote = remember(app.store.selectedID) {
+                        RemoteEditorServer {
+                            RemoteCamera(this@MainActivity, app.capture, { tab == 0 }) { open ->
+                                tab = if (open) 0 else 2
+                            }
+                        }
+                    }
+                    DisposableEffect(remote) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_STOP) remote.stop()
+                        }
+                        lifecycle.addObserver(observer)
+                        onDispose { lifecycle.removeObserver(observer); remote.stop() }
+                    }
+                    SideEffect {
+                        app.tab = tab
+                        if (remote.running && (tab == 1 || (tab == 0 && remote.api.recorder == null))) remote.stop()
+                    }
                     // The activity is not made again when the phone turns (the manifest's configChanges): the screens
                     // are laid out again around the same state, so a take, a player and a tool's draft go on.
                     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -139,6 +161,11 @@ class MainActivity : ComponentActivity() {
                         Column {
                             // Over every screen, as the original's (ContentView.swift:75-94).
                             if (banner != null) RecoveryBanner(banner, app.store) { reviewing = it }
+                            if (tab == 0 && remote.peer != null) {
+                                TextButton(onClick = remote::stop, modifier = Modifier.fillMaxWidth().background(Color.Black)) {
+                                    Text(stringResource(R.string.ai_server_camera_disconnect))
+                                }
+                            }
                             Box(Modifier.weight(1f)) {
                                 when (tab) {
                                     0 -> RecorderScreen(app.capture, app.store) { tab = 2 }
@@ -148,7 +175,7 @@ class MainActivity : ComponentActivity() {
                                         if (destination == 0) app.store.recordAtEnd(project.id)
                                         tab = destination
                                     }
-                                    else -> EditorScreen(app.store, app.exporter, screen) { tab = 0 }
+                                    else -> EditorScreen(app.store, app.exporter, remote, screen) { tab = 0 }
                                 }
                                 Notice(app.store.error, Modifier.align(Alignment.Center), retry = app.store.retry?.let { again -> { app.store.error = null; app.store.retry = null; again() } }) {
                                     app.store.error = null

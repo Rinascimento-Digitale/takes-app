@@ -203,7 +203,18 @@ class CaptureController(private val context: Context, private val store: Project
     private var segment: Segment? = null
     private var zoomRamp: Job? = null
 
-    var phase by mutableStateOf(Phase.Idle); private set
+    // Every local or remote transition invalidates commands issued for an earlier take.
+    internal var recorderGeneration = 0L
+        private set
+    private var currentPhase by mutableStateOf(Phase.Idle)
+    var phase: Phase
+        get() = currentPhase
+        private set(value) {
+            currentPhase = value
+            recorderGeneration++
+        }
+    internal var takeSourceIDs = listOf<String>()
+        private set
     /** A segment is being written or saved. The original lets nobody leave the recorder meanwhile. */
     val hasActiveTake: Boolean get() = phase == Phase.Recording || phase == Phase.Saving
     var cameras by mutableStateOf(emptyList<CameraChoice>()); private set
@@ -382,6 +393,7 @@ class CaptureController(private val context: Context, private val store: Project
     }
 
     fun detach() {
+        recorderGeneration++
         finishTake()
         zoomRamp?.cancel()
         displays.unregisterDisplayListener(turns)
@@ -2209,6 +2221,7 @@ class CaptureController(private val context: Context, private val store: Project
             message = context.getString(R.string.recorder_receipt_failed, problem.message.orEmpty())
             return
         }
+        takeSourceIDs = if (segmentSequence == 0) listOf(id) else takeSourceIDs + id
         segmentSequence++
         segmentProject = projectID
         begin(Segment(id, projectID, file, takeName))
@@ -2283,6 +2296,8 @@ class CaptureController(private val context: Context, private val store: Project
         note(current, CaptureEvent(time = segmentSeconds(), kind = Project.BOOKMARK_EVENT, detail = ""))
         marks++
     }
+
+    internal val savingSeconds: Double get() = (segment?.nanos ?: 0L) / 1e9
 
     /**
      * Seconds written to the segment being recorded, zero when there is none. The recorder reports that
