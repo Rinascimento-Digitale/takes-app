@@ -4,6 +4,7 @@ import { request, type IncomingMessage } from "node:http";
 import { isIPv4 } from "node:net";
 import { connect } from "node:tls";
 import { z } from "zod";
+import type { RecorderCommand } from "./recorder.js";
 import type { Replacement } from "./scenes.js";
 import type { Commit, Edit } from "./edits.js";
 
@@ -64,6 +65,12 @@ async function exchange(config: Settings, path: string, cookie?: string, body?: 
     const data = Buffer.concat(chunks);
     const status = response.statusCode;
     if (status === 401) throw new Error("Takes session unavailable. " + sessionHelp);
+    if (path === "/recorder" && status === 403) {
+      throw new Error("Approve camera and recording access separately on the phone for this session.");
+    }
+    if (path === "/recorder" && status === 404) {
+      throw new Error("Update the phone app to a build with recorder support.");
+    }
     if (path === "/scenes" && status === 403) {
       throw new Error("Check the open project and approve teleprompter access when connecting on the phone.");
     }
@@ -113,7 +120,7 @@ export class Phone {
     return cookie;
   }
 
-  private async send(path: string, command?: Command | Replacement) {
+  private async send(path: string, command?: Command | Replacement | RecorderCommand) {
     const body = command && Buffer.from(JSON.stringify(command));
     // RemoteEditorHttp.kt truncates the body at 4 MiB.
     if (body && body.length > 4 * 1024 * 1024) {
@@ -127,7 +134,7 @@ export class Phone {
     return exchange(this.config, path, await this.session, body);
   }
 
-  async json(path: string, command?: Command | Replacement) {
+  async json(path: string, command?: Command | Replacement | RecorderCommand) {
     const { data } = await this.send(path, command);
     try {
       return JSON.parse(data.toString("utf8")) as unknown;

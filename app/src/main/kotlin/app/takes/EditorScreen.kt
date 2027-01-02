@@ -254,19 +254,28 @@ private fun PlayheadTime(playhead: () -> Double, duration: Double, modifier: Mod
 }
 
 @Composable
-fun EditorScreen(store: ProjectStore, exporter: Exporter, modifier: Modifier = Modifier, record: () -> Unit = {}) {
+internal fun EditorScreen(store: ProjectStore, exporter: Exporter, remote: RemoteEditorServer, modifier: Modifier = Modifier, record: () -> Unit = {}) {
     val project = store.selected
     if (project == null || project.sources.isEmpty()) {
         Box(modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
-            Text(stringResource(if (project == null) R.string.editor_no_project else R.string.editor_no_recordings), color = Muted)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(if (project == null) R.string.editor_no_project else R.string.editor_no_recordings), color = Muted)
+                if (project != null) {
+                    var open by remember(remote) { mutableStateOf(false) }
+                    TextButton(onClick = { open = true }) {
+                        Text(stringResource(if (remote.peer == null) R.string.ai_server_title else R.string.ai_server_disconnect))
+                    }
+                    if (open || remote.pending != null) RemoteEditorDialog(remote, store, project) { open = false }
+                }
+            }
         }
         return
     }
-    key(project.id) { Editor(project, store, exporter, modifier, record) }
+    key(project.id) { Editor(project, store, exporter, remote, modifier, record) }
 }
 
 @Composable
-private fun Editor(project: Project, store: ProjectStore, exporter: Exporter, modifier: Modifier, record: () -> Unit) {
+private fun Editor(project: Project, store: ProjectStore, exporter: Exporter, remote: RemoteEditorServer, modifier: Modifier, record: () -> Unit) {
     val context = LocalContext.current
     val debuggable = remember(context) { (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 }
     val owner = LocalLifecycleOwner.current
@@ -318,17 +327,15 @@ private fun Editor(project: Project, store: ProjectStore, exporter: Exporter, mo
     val pixelsPerSecond = with(LocalDensity.current) { scale.dp.toPx() }
     val scroll = rememberScrollState()
 
-    val remote = remember { RemoteEditorServer() }
     var remoteOpen by remember { mutableStateOf(false) }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 editor.pause()
-                if (remote.running) remote.stop()
             }
         }
         owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer); remote.stop(); editor.release() }
+        onDispose { owner.lifecycle.removeObserver(observer); remote.api.detach(); editor.release() }
     }
     // Watching the movie or waiting for an export must not let the screen turn off.
     val view = LocalView.current
